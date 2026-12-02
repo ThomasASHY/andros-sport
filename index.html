@@ -2153,7 +2153,7 @@ async function submitOrder(){
   const emailCommercial=commerciaux[0];
   const noms=[...new Set(docs.map(d=>d.name))].join(', ');
   const lieux=`${nb} magasins (${noms.length>90?noms.slice(0,88)+'…':noms})`;
-  const subject=(MODE_CS ? CS_LABELS[CS_MODE].titre+' Andros Sport' : 'Commande Andros Sport BtoB')+
+  const subject=(MODE_CS ? CS_LABELS[CS_MODE].titre+' Andros Sport BtoB' : 'Commande Andros Sport BtoB')+
     ' — '+(multi?lieux:d0.magLbl)+' — '+dateJour+(lotN>1 ? ` — lot ${lotI+1}/${lotN}` : '');
 
   const SITES_BTOB=[['Andros Sport','https://andros-sport.pages.dev'],['Hydratis',docs.every(d=>d.IS_INTER)?'https://hydratis-its.pages.dev':'https://hydratis-bdc.pages.dev']];
