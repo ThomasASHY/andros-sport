@@ -624,7 +624,7 @@ footer{font-size:.72rem;color:var(--gris);text-align:center;margin:22px 24px 0;l
       <button type="button" class="cs-opt cs-conf" data-csmode="confirmee">✅ Commande directe</button>
     </div>
     <div class="cs-types" id="csType" style="display:none"><span>Type de commande :</span><button type="button" class="cs-ty active" data-csty="reassort">Réassort</button><button type="button" class="cs-ty" data-csty="implantation">Implantation</button><button type="button" class="cs-ty" data-csty="reliquat">Reliquat</button><button type="button" class="cs-ty" data-csty="preco">📅 Préco</button></div>
-    <div class="cs-note" id="csPrecoNote" style="display:none;background:#ece4fa;color:#5a34a0">📅 Préco Andros : la commande est enregistrée dans le dashboard (onglet « Préco Andros ») mais n'est pas envoyée à Andros. Elle partira quand l'administrateur la libérera.</div>
+    <div class="cs-note" id="csPrecoNote" style="display:none;background:#ece4fa;color:#5a34a0">📅 Préco Andros : la commande est enregistrée dans le dashboard (onglet « Préco Andros ») mais n'est pas envoyée à Andros. Elle partira quand l'administrateur la libérera. Remise préco de 15 % appliquée automatiquement sur les prix (cumulée avec la remise Intersport ou Nutriweb si le magasin y a droit).</div>
     <div class="cs-note" id="csNote">Le récapitulatif devient une proposition. L'e-mail est envoyé au magasin (copie au commercial) et n'a pas valeur de commande tant que le magasin ne l'a pas validé.</div>
   </div>
 
@@ -1990,10 +1990,13 @@ function buildStoreDoc(pos){
   // et la confirmation. Le tarif remisé est arrondi à 3 décimales (0,498 € → 0,486 €).
   // Client Nutriweb : remise de 5 % appliquée automatiquement (même mécanisme que la remise Intersport, détectée par le nom).
   const IS_NUTRI=/nutri\s*-?\s*web/i.test(name);
-  const REMISE_ITS=IS_NUTRI?0.05:0.025;
-  const PCT_ITS=String(Math.round(REMISE_ITS*1000)/10).replace('.',',');  // « 2,5 »
   const IS_INTER=/inter\s*-?\s*sport|\bits\b/i.test(name);
-  const IS_ITS=IS_INTER||IS_NUTRI;  // « a une remise » (Intersport -2,5 % ou Nutriweb -5 %)
+  // Préco Andros saisie par le commercial : -15 % sur le tarif, cumulé avec la remise Intersport / Nutriweb si le magasin y a droit.
+  const PRECO15=!!(CONF()&&CS_TYPE==='preco');
+  const REMISE_BASE=(IS_INTER||IS_NUTRI)?(IS_NUTRI?0.05:0.025):0;
+  const REMISE_ITS=1-(PRECO15?0.85:1)*(1-REMISE_BASE);
+  const PCT_ITS=String(Math.round(REMISE_ITS*1000)/10).replace('.',',');  // « 2,5 »
+  const IS_ITS=IS_INTER||IS_NUTRI||PRECO15;  // « a une remise » (Intersport -2,5 %, Nutriweb -5 % ou préco -15 %)
   const round3=n=>Math.round(n*1000)/1000;
 
   // Sections / lignes commandées, lues dans la page :
@@ -2012,7 +2015,7 @@ function buildStoreDoc(pos){
       if(q<=0 && g<=0)return;
       const net=parseFloat(prod.dataset.net),pcb=parseInt(prod.dataset.pcb);
       const ean=(prod.querySelector('.prod-meta')?.textContent.match(/EAN\s*(\d{13})/)||[])[1]||'';
-      const nn=IS_ITS?round3(net*(1-REMISE_ITS)):net;
+      const nn=IS_ITS?round3(net*(PRECO15?0.85:1)*(1-REMISE_BASE)):net;
       const pname=prod.querySelector('.prod-name').textContent.trim();
       // DLUO affichée sur la page (badge) : reprise dans le mail et le PDF, sous le nom du produit
       const dluo=(prod.querySelector('.dluo')?.textContent.match(/\d\d\/\d\d\/\d{4}/)||[])[0]||'';
@@ -2037,7 +2040,7 @@ function buildStoreDoc(pos){
   // Pas de ligne « remise » dans les totaux : la remise Intersport est déjà dans le prix de chaque ligne
   // (l'afficher aussi en bas ferait croire à une double remise).
   const totaux=[['Total HT',fmt(htNet)],['TVA 5,5 %',fmt(tva55)],['TVA 20 % (gummies)',fmt(tva20)],['Total TTC',fmt(ttc)]];
-  const remiseLbl=IS_NUTRI?'Remise Nutriweb':'Remise Intersport';  // titre sans %, le -2,5 % est dans chaque cellule
+  const remiseLbl=PRECO15?(IS_NUTRI?'Remise préco 15 % + Nutriweb':IS_INTER?'Remise préco 15 % + Intersport':'Remise préco 15 %'):IS_NUTRI?'Remise Nutriweb':'Remise Intersport';  // titre sans %, le -2,5 % est dans chaque cellule
   const mentionDoc = CONF() ? (window.REMPLACE ? 'Commande saisie sur le site, puis ajustée par votre commercial.' : 'Commande enregistrée par votre commercial suite à votre accord.') : MODE_CS
     ? "Proposition établie par votre commercial Andros Sport. Ce document n'a pas valeur de commande."
     : (REPRISE ? 'Commande passée depuis le bon de commande en ligne Andros Sport, à partir d\'une proposition du commercial modifiée par le magasin.'
