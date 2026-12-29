@@ -1861,8 +1861,13 @@ const CS_MSG = {
     ['Suite à notre échange',"Suite à notre échange, voici le récapitulatif de votre commande "+CS_MARQUE+" pour {magasins}. Elle est enregistrée et part en préparation : inutile de la saisir à nouveau sur le site."],
     ['Suite à ma visite',"Merci pour l'accueil lors de ma visite. Comme convenu, j'ai enregistré votre commande "+CS_MARQUE+" pour {magasins}. Voici le récapitulatif : vous n'avez rien à ressaisir."],
     ['Commande ajustée',"Après votre saisie sur le site, j'ai ajusté votre commande "+CS_MARQUE+" pour {magasins}. Voici le récapitulatif à jour : elle est enregistrée et part en préparation."],
-    ['Message court perso',"Votre commande pour {magasins} est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."]]
+    ['Message court perso',"Votre commande pour {magasins} est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."]],
+  preco:[
+    ['Pré-commande',"Votre pré-commande "+CS_MARQUE+" pour {magasins}, livrée début mars, est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."],
+    ['Pré-commande + remise',"Votre pré-commande "+CS_MARQUE+" pour {magasins}, livrée début mars, est bien enregistrée avec la remise préco de 15 %, voici le récapitulatif. Je reste disponible pour toute question."],
+    ['Message court perso',"Votre pré-commande pour {magasins} est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."]]
 };
+function csKey(){ return (typeof CONF==='function'&&CONF()&&CS_TYPE==='preco') ? 'preco' : CS_MODE; }
 let csMsgEdited = false, csMsgModeShown = '';
 // Le mail commence déjà par « Bonjour <contact>, » : on retire un éventuel « Bonjour… » saisi au début du message personnalisé
 // Formule d'appel : « Bonjour » par défaut ; si le message commence par Salut, Hello ou Bonsoir, cette formule est utilisée
@@ -1887,9 +1892,9 @@ function csMsgRefresh(){
   csGreetSync();
   box.style.display = '';
   const lock = document.getElementById('csMsgLockBtn'); if(lock) lock.textContent = CONF() ? "le bon de commande PDF et la mention « rien à ressaisir »" : "le bouton « Valider ou modifier »";
-  const list = CS_MSG[CS_MODE] || CS_MSG.reassort;
-  if(csMsgModeShown !== CS_MODE){
-    csMsgModeShown = CS_MODE;
+  const list = CS_MSG[csKey()] || CS_MSG.reassort;
+  if(csMsgModeShown !== csKey()){
+    csMsgModeShown = csKey();
     const ch = document.getElementById('csMsgChips'); ch.innerHTML = '';
     list.forEach((m,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=m[0]; b.addEventListener('click',()=>{ csSetText(m[1]); csMsgEdited=false; ch.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); csMsgPreview(); }); ch.appendChild(b); });
     if(!csMsgEdited){ csSetText(list[0][1]); ch.firstChild.classList.add('on'); }
@@ -1995,7 +2000,10 @@ function buildStoreDoc(pos){
   const PRECO15=!!(CONF()&&CS_TYPE==='preco');
   const REMISE_BASE=(IS_INTER||IS_NUTRI)?(IS_NUTRI?0.05:0.025):0;
   const REMISE_ITS=1-(PRECO15?0.85:1)*(1-REMISE_BASE);
-  const PCT_ITS=String(Math.round(REMISE_ITS*1000)/10).replace('.',',');  // « 2,5 »
+  const pctTxt=x=>String(Math.round(x*1000)/10).replace('.',',');
+  // Remises appliquées dans l'ordre, chacune dans sa colonne : préco 15 % d'abord, puis remise centrale (Intersport) ou Nutriweb
+  const REMS=[...(PRECO15?[{lbl:'Remise préco',p:0.15}]:[]),...(REMISE_BASE>0?[{lbl:IS_NUTRI?'Remise Nutriweb':'Remise Intersport',p:REMISE_BASE}]:[])];
+  const PCT_ITS=pctTxt(REMISE_ITS);
   const IS_ITS=IS_INTER||IS_NUTRI||PRECO15;  // « a une remise » (Intersport -2,5 %, Nutriweb -5 % ou préco -15 %)
   const round3=n=>Math.round(n*1000)/1000;
 
@@ -2040,7 +2048,7 @@ function buildStoreDoc(pos){
   // Pas de ligne « remise » dans les totaux : la remise Intersport est déjà dans le prix de chaque ligne
   // (l'afficher aussi en bas ferait croire à une double remise).
   const totaux=[['Total HT',fmt(htNet)],['TVA 5,5 %',fmt(tva55)],['TVA 20 % (gummies)',fmt(tva20)],['Total TTC',fmt(ttc)]];
-  const remiseLbl=PRECO15?(IS_NUTRI?'Remise préco 15 % + Nutriweb':IS_INTER?'Remise préco 15 % + Intersport':'Remise préco 15 %'):IS_NUTRI?'Remise Nutriweb':'Remise Intersport';  // titre sans %, le -2,5 % est dans chaque cellule
+  const remiseLbl=REMS.map(r=>r.lbl).join(' + ');  // titre sans %, le -2,5 % est dans chaque cellule
   const mentionDoc = CONF() ? (window.REMPLACE ? 'Commande saisie sur le site, puis ajustée par votre commercial.' : 'Commande enregistrée par votre commercial suite à votre accord.') : MODE_CS
     ? "Proposition établie par votre commercial Andros Sport. Ce document n'a pas valeur de commande."
     : (REPRISE ? 'Commande passée depuis le bon de commande en ligne Andros Sport, à partir d\'une proposition du commercial modifiée par le magasin.'
@@ -2070,7 +2078,7 @@ function buildStoreDoc(pos){
     ...sections.flatMap(s=>[s.titre, ...s.items.map(it=>`  • ${it.name} : ${it.qte} (${it.sous}) · `+
       (it.free ? 'GRATUIT'
         : IS_ITS
-        ? `Prix HT ${fmtPU(it.base)}/UC · ${remiseLbl} · Prix HT net ${fmtPU(it.nn)}/UC`
+        ? `Prix HT ${fmtPU(it.base)}/UC · ${REMS.map(r=>r.lbl+' -'+pctTxt(r.p)+' %').join(' · ')} · Prix HT net ${fmtPU(it.nn)}/UC`
         : `Prix HT net ${fmtPU(it.nn)}/UC`)+
       ` · Total HT ${fmt(it.total)}`), '']),
     SEP,
@@ -2081,12 +2089,12 @@ function buildStoreDoc(pos){
 
   // Récap compact — HTML : Produit | UC | Prix HT net / UC | Total HT
   // Intersport : Produit | UC | Prix HT / UC | Remise -2,5 % Intersport | Prix HT net / UC | Total HT
-  const NCOL=IS_ITS?6:4;
+  const NCOL=IS_ITS?5+REMS.length:4;
   const recapHtml=
     '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;border-collapse:collapse;margin:14px 0 0">'+
     `<tr><th style="${TH}text-align:left">Produit</th><th style="${TH}text-align:center">UC</th>`+
     (IS_ITS
-      ? `<th style="${TH}text-align:right">Prix HT / UC</th><th style="${TH}text-align:center">${remiseLbl}</th><th style="${TH}text-align:right">Prix HT net / UC</th>`
+      ? `<th style="${TH}text-align:right">Prix HT / UC</th>${REMS.map(r=>`<th style="${TH}text-align:center">${r.lbl}</th>`).join('')}<th style="${TH}text-align:right">Prix HT net / UC</th>`
       : `<th style="${TH}text-align:right">Prix HT net / UC</th>`)+
     `<th style="${TH}text-align:right">Total HT</th></tr>`+
     sections.map(s=>
@@ -2096,7 +2104,7 @@ function buildStoreDoc(pos){
         `<td style="${TD}text-align:center;white-space:nowrap">${it.uc}</td>`+
         (IS_ITS
           ? `<td style="${TD}text-align:right;white-space:nowrap">${it.free?'-':fmtPU(it.base)}</td>`+
-            `<td style="${TD}text-align:center;white-space:nowrap;color:#0a73c4;font-weight:700">${it.free?'OFFERT':`-${PCT_ITS} %`}</td>`
+            REMS.map(r=>`<td style="${TD}text-align:center;white-space:nowrap;color:#0a73c4;font-weight:700">${it.free?'OFFERT':`-${pctTxt(r.p)} %`}</td>`).join('')
           : '')+
         `<td style="${TD}text-align:right;white-space:nowrap;color:#138a52;font-weight:700">${fmtPU(it.nn)}</td>`+
         `<td style="${TD}text-align:right;font-weight:700;white-space:nowrap">${fmt(it.total)}</td></tr>`).join('')
@@ -2114,8 +2122,8 @@ function buildStoreDoc(pos){
   // Récap simplifié (page de confirmation + mail « proposition validée »), groupé par famille de produit
   const recapCourt={
     lignes: sections.flatMap(s=>[{sec:s.famille}, ...s.items.map(it=>({n:it.name, uc:it.qte, pu:fmtPU(it.nn), t:fmt(it.total), off:!!it.free,
-      ...(IS_ITS?{pb:it.free?'-':fmtPU(it.base), rm:it.free?'OFFERT':`-${PCT_ITS} %`}:{})}))]),
-    ...(IS_ITS?{remiseLbl}:{}),
+      ...(IS_ITS?{pb:it.free?'-':fmtPU(it.base), rms:REMS.map(r=>it.free?'OFFERT':`-${pctTxt(r.p)} %`)}:{})}))]),
+    ...(IS_ITS?{remises:REMS.map(r=>r.lbl)}:{}),
     plv: [],
     // Page de validation : lien « Modifier » (panier à reprendre), ou renvoi vers le commercial s'il y a des gratuits (gestes commerciaux)
     ...(MODE_CS&&!CONF() ? (o.dispFree>0 ? {geste:true} : {edit:repriseCode()}) : {}),
@@ -2128,7 +2136,8 @@ function buildStoreDoc(pos){
     infos: [['Raison sociale',name],['CP / Ville',`${cp} ${ville||''}`],...(bt49?[['Code BT-49',bt49]]:[]),
             ['Contact',contact||'-'],['Téléphone',phone||'-'],['Email',email||'-'],...(email2Val()?[['Email en copie',email2Val()]]:[]),...(notes?[['Notes',notes]]:[])],
     sections, totaux, resume, mention: mentionDoc, commercial: emailCommercial,
-    remiseIts: IS_ITS ? REMISE_ITS : 0
+    remiseIts: IS_ITS ? REMISE_ITS : 0,
+    remises: REMS.map(r=>({lbl:r.lbl,p:r.p}))
   };
   const pdfNom=`${(MODE_CS&&!CONF())?'Proposition':'Commande'}_Andros_Sport_${name}${pos?'_'+cp:''}_${dateJour}`.replace(/[^\w\-]+/g,'_')+'.pdf';
 
@@ -2226,7 +2235,7 @@ async function submitOrder(){
   window.CS_MSG_FINAL = '';
   if(MODE_CS && !CONF()){
     const _lx = multi ? 'vos '+lieux : 'votre magasin '+d0.name;
-    const _m = csMsgResolved(_lx) || CS_MSG[CS_MODE][0][1].replace(/\{magasins\}/g, _lx);
+    const _m = csMsgResolved(_lx) || CS_MSG[csKey()][0][1].replace(/\{magasins\}/g, _lx);
     window.CS_MSG_FINAL = _m;
     intro = (csMsgResolved(_lx) ? _m : csGreetLine()+'\n\n'+_m)+'\n\n'; outro = '';
   }
@@ -2445,15 +2454,17 @@ async function buildPdfBase64(d, sh){
     body:d.infos.map(([k,v])=>[pdfTxt(k), pdfTxt(v)])});
 
   // Produits : tarif net ; pour un Intersport, colonnes « Tarif HT / UC » puis « Remise ITS » avant votre prix
-  const its=d.remiseIts>0, pC=String(Math.round(d.remiseIts*1000)/10).replace('.',',');
-  const NB_COL=its?7:5;
+  const RMS=Array.isArray(d.remises)&&d.remises.length?d.remises:(d.remiseIts>0?[{lbl:d.remiseLbl||'Remise Intersport',p:d.remiseIts}]:[]);
+  const its=RMS.length>0, pC=String(Math.round(d.remiseIts*1000)/10).replace('.',',');
+  const pcT=x=>String(Math.round(x*1000)/10).replace('.',',');
+  const NB_COL=its?6+RMS.length:5;
   const body=[];
   d.sections.forEach(s=>{
     body.push([{content:pdfTxt(s.titre), colSpan:NB_COL, styles:{fillColor:LIME, fontStyle:'bold', textColor:ENCRE}}]);
     s.items.forEach(it=>body.push([
       pdfTxt(it.name)+'\n'+pdfTxt(it.sous)+'\nRéf. '+pdfTxt(it.ref),
       String(it.uc),
-      ...(its?[it.free?'-':pdfTxt(fmtPU(it.base)), {content:it.free?'OFFERT':`-${pC} %`, styles:{halign:'center', textColor:[10,115,196], fontStyle:'bold'}}]:[]),
+      ...(its?[it.free?'-':pdfTxt(fmtPU(it.base)), ...RMS.map(r=>({content:it.free?'OFFERT':`-${pcT(r.p)} %`, styles:{halign:'center', textColor:[10,115,196], fontStyle:'bold'}}))]:[]),
       {content:pdfTxt(fmtPU(it.nn)), styles:{textColor:VERT, fontStyle:'bold'}},  // seul le prix HT net en vert
       {content:pdfTxt(fmt(it.total)), styles:{fontStyle:'bold'}},
       {content:'', ean:it.ean, styles:{minCellHeight:17}},
@@ -2461,14 +2472,15 @@ async function buildPdfBase64(d, sh){
   });
   doc.autoTable({startY:doc.lastAutoTable.finalY+5, margin:{left:M,right:M}, rowPageBreak:'avoid',
     head:[its
-      ? ['Produit','UC','Prix HT / UC',d.remiseLbl||'Remise Intersport','Prix HT net / UC','Total HT','Gencode']
+      ? ['Produit','UC','Prix HT / UC',...RMS.map(r=>r.lbl),'Prix HT net / UC','Total HT','Gencode']
       : ['Produit','UC','Prix HT net / UC','Total HT','Gencode']],
     body,
     styles:{fontSize:8.5, cellPadding:1.8, valign:'middle', textColor:ENCRE, lineColor:[221,230,233], lineWidth:0.1},
     headStyles:{fillColor:ENCRE, textColor:255, fontStyle:'bold', halign:'center', fontSize:8},
     columnStyles: its
-      ? {1:{halign:'center',cellWidth:13},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:22},4:{halign:'right',cellWidth:22},
-         5:{halign:'right',cellWidth:23},6:{cellWidth:38}}
+      ? (RMS.length>1
+          ? {1:{halign:'center',cellWidth:12},2:{halign:'right',cellWidth:18},3:{halign:'right',cellWidth:18},4:{halign:'right',cellWidth:18},5:{halign:'right',cellWidth:19},6:{halign:'right',cellWidth:21},7:{cellWidth:34}}
+          : {1:{halign:'center',cellWidth:13},2:{halign:'right',cellWidth:20},3:{halign:'right',cellWidth:22},4:{halign:'right',cellWidth:22},5:{halign:'right',cellWidth:23},6:{cellWidth:38}})
       : {1:{halign:'center',cellWidth:15},2:{halign:'right',cellWidth:28},3:{halign:'right',cellWidth:26},4:{cellWidth:38}},
     didDrawCell:data=>{
       const r=data.cell.raw;
@@ -2478,7 +2490,7 @@ async function buildPdfBase64(d, sh){
     }});
   let y=doc.lastAutoTable.finalY+4;
   doc.setFontSize(7.5); doc.setTextColor(...GRIS);
-  doc.text(pdfTxt(`${d.resume}. Tarifs HT nets revendeur 2026${its?', '+(d.remiseLbl||'Remise Intersport').toLowerCase()+' appliquée':''}. UC = unité consommateur.`), M, y);
+  doc.text(pdfTxt(`${d.resume}. Tarifs HT nets revendeur 2026${its?', '+RMS.map(r=>r.lbl.toLowerCase()).join(' puis ')+' appliquée'+(RMS.length>1?'s':''):''}. UC = unité consommateur.`), M, y);
 
   // Totaux
   const last=d.totaux.length-1;
