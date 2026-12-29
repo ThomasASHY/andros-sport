@@ -1863,9 +1863,7 @@ const CS_MSG = {
     ['Commande ajustée',"Après votre saisie sur le site, j'ai ajusté votre commande "+CS_MARQUE+" pour {magasins}. Voici le récapitulatif à jour : elle est enregistrée et part en préparation."],
     ['Message court perso',"Votre commande pour {magasins} est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."]],
   preco:[
-    ['Pré-commande',"Votre pré-commande "+CS_MARQUE+" pour {magasins}, livrée début mars, est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."],
-    ['Pré-commande + remise',"Votre pré-commande "+CS_MARQUE+" pour {magasins}, livrée début mars, est bien enregistrée avec la remise préco de 15 %, voici le récapitulatif. Je reste disponible pour toute question."],
-    ['Message court perso',"Votre pré-commande pour {magasins} est bien enregistrée, voici le récapitulatif. Je reste disponible pour toute question."]]
+    ['Pré-commande',"Votre pré-commande "+CS_MARQUE+" pour {magasins}, livrée début mars, est bien enregistrée. Elle bénéficie de nos conditions avantageuses de pré-commande (-15 %), voici le récapitulatif. Je reste disponible pour toute question."]]
 };
 function csKey(){ return (typeof CONF==='function'&&CONF()&&CS_TYPE==='preco') ? 'preco' : CS_MODE; }
 let csMsgEdited = false, csMsgModeShown = '';
