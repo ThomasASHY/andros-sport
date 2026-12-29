@@ -623,7 +623,8 @@ footer{font-size:.72rem;color:var(--gris);text-align:center;margin:22px 24px 0;l
       <button type="button" class="cs-opt" data-csmode="reliquat">📦 Proposition de reliquat</button>
       <button type="button" class="cs-opt cs-conf" data-csmode="confirmee">✅ Commande directe</button>
     </div>
-    <div class="cs-types" id="csType" style="display:none"><span>Type de commande :</span><button type="button" class="cs-ty active" data-csty="reassort">Réassort</button><button type="button" class="cs-ty" data-csty="implantation">Implantation</button><button type="button" class="cs-ty" data-csty="reliquat">Reliquat</button></div>
+    <div class="cs-types" id="csType" style="display:none"><span>Type de commande :</span><button type="button" class="cs-ty active" data-csty="reassort">Réassort</button><button type="button" class="cs-ty" data-csty="implantation">Implantation</button><button type="button" class="cs-ty" data-csty="reliquat">Reliquat</button><button type="button" class="cs-ty" data-csty="preco">📅 Préco</button></div>
+    <div class="cs-note" id="csPrecoNote" style="display:none;background:#ece4fa;color:#5a34a0">📅 Préco Andros : la commande est enregistrée dans le dashboard (onglet « Préco Andros ») mais n'est pas envoyée à Andros. Elle partira quand l'administrateur la libérera.</div>
     <div class="cs-note" id="csNote">Le récapitulatif devient une proposition. L'e-mail est envoyé au magasin (copie au commercial) et n'a pas valeur de commande tant que le magasin ne l'a pas validé.</div>
   </div>
 
@@ -1781,6 +1782,7 @@ function commandesPayload(docs){
       proposition:!!MODE_CS&&!CONF(),
       confirmee:CONF(),
       type:CONF()?CS_TYPE:(MODE_CS?CS_MODE:''),
+      preco:(CONF()&&CS_TYPE==='preco')?'andros':'',
       commercial:d.emailCommercial||'',
       magasin:{nom:d.nom||d.name||d.magasin||info('Point de vente')||info('Raison sociale')||info('Magasin'), cp, ville, contact:info('Contact'), tel:info('Téléphone'), email:info('Email'), email2:info('Email en copie'), notes:info('Notes'), bt49:d.bt49Val||d.bt49||''},
       lignes, plv,
@@ -1907,6 +1909,7 @@ function applyCsMode(){
   document.querySelectorAll('.cs-opt').forEach(b=>b.classList.toggle('active', b.dataset.csmode===CS_MODE));
   const _ct=document.getElementById('csType'); if(_ct) _ct.style.display = CONF()?'':'none';
   document.querySelectorAll('.cs-ty').forEach(b=>b.classList.toggle('active', b.dataset.csty===CS_TYPE));
+  const _pn=document.getElementById('csPrecoNote'); if(_pn) _pn.style.display = (CONF()&&CS_TYPE==='preco')?'':'none';
   const _cn=document.getElementById('csNote'); if(_cn){ if(!_cn.dataset.p) _cn.dataset.p=_cn.textContent; _cn.textContent = CONF() ? "Commande déjà acceptée par le client (appel, e-mail, visite). Elle est enregistrée et validée automatiquement si le magasin est dans la liste. Le client reçoit un seul e-mail, avec son bon de commande PDF, et n'a rien à saisir ni à valider ; vous recevez le récapitulatif." : _cn.dataset.p; }
   const _mt=document.getElementById('multiGroupTitle'); if(_mt) _mt.textContent = CONF()?'Vous enregistrez cette commande pour':'Vous faites cette proposition pour';
   const _md=document.getElementById('multiDup'); if(_md) _md.textContent = CONF()?'DUPLIQUER LA COMMANDE':'DUPLIQUER LA PROPOSITION';
