@@ -624,7 +624,7 @@ footer{font-size:.72rem;color:var(--gris);text-align:center;margin:22px 24px 0;l
       <button type="button" class="cs-opt cs-conf" data-csmode="confirmee">✅ Commande directe</button>
     </div>
     <div class="cs-types" id="csType" style="display:none"><span>Type de commande :</span><button type="button" class="cs-ty active" data-csty="reassort">Réassort</button><button type="button" class="cs-ty" data-csty="implantation">Implantation</button><button type="button" class="cs-ty" data-csty="reliquat">Reliquat</button><button type="button" class="cs-ty" data-csty="preco">📅 Préco</button></div>
-    <div class="cs-note" id="csPrecoNote" style="display:none;background:#ece4fa;color:#5a34a0">📅 Préco Andros : la commande est enregistrée dans le dashboard (onglet « Préco Andros ») mais n'est pas envoyée à Andros. Elle partira quand l'administrateur la libérera. Remise préco de 15 % appliquée automatiquement sur les prix (cumulée avec la remise Intersport ou Nutriweb si le magasin y a droit).</div>
+    <div class="cs-note" id="csPrecoNote" style="display:none;background:#ece4fa;color:#5a34a0">📅 Préco Andros : la commande est enregistrée dans le dashboard (onglet « Préco Andros ») mais n'est pas envoyée à Andros. Elle partira quand l'administrateur la libérera. Remise préco de 15 % appliquée automatiquement sur les prix.</div>
     <div class="cs-note" id="csNote">Le récapitulatif devient une proposition. L'e-mail est envoyé au magasin (copie au commercial) et n'a pas valeur de commande tant que le magasin ne l'a pas validé.</div>
   </div>
 
@@ -1910,7 +1910,7 @@ function applyCsMode(){
   const _ct=document.getElementById('csType'); if(_ct) _ct.style.display = CONF()?'':'none';
   document.querySelectorAll('.cs-ty').forEach(b=>b.classList.toggle('active', b.dataset.csty===CS_TYPE));
   const _pn=document.getElementById('csPrecoNote'); if(_pn) _pn.style.display = (CONF()&&CS_TYPE==='preco')?'':'none';
-  const _cn=document.getElementById('csNote'); if(_cn){ if(!_cn.dataset.p) _cn.dataset.p=_cn.textContent; _cn.textContent = CONF() ? "Commande déjà acceptée par le client (appel, e-mail, visite). Elle est enregistrée et validée automatiquement si le magasin est dans la liste. Le client reçoit un seul e-mail, avec son bon de commande PDF, et n'a rien à saisir ni à valider ; vous recevez le récapitulatif." : _cn.dataset.p; }
+  const _cn=document.getElementById('csNote'); if(_cn){ if(!_cn.dataset.p) _cn.dataset.p=_cn.textContent; _cn.textContent = (CONF()&&CS_TYPE==='preco') ? "Préco enregistrée, pas encore envoyée à Andros. Le client ne reçoit aucun e-mail : vous recevez le bon de commande PDF, à lui transmettre si vous le souhaitez." : CONF() ? "Commande déjà acceptée par le client (appel, e-mail, visite). Elle est enregistrée et validée automatiquement si le magasin est dans la liste. Le client reçoit un seul e-mail, avec son bon de commande PDF, et n'a rien à saisir ni à valider ; vous recevez le récapitulatif." : _cn.dataset.p; }
   const _mt=document.getElementById('multiGroupTitle'); if(_mt) _mt.textContent = CONF()?'Vous enregistrez cette commande pour':'Vous faites cette proposition pour';
   const _md=document.getElementById('multiDup'); if(_md) _md.textContent = CONF()?'DUPLIQUER LA COMMANDE':'DUPLIQUER LA PROPOSITION';
   if(typeof csMsgRefresh==='function') csMsgRefresh();
@@ -1922,7 +1922,7 @@ if(MODE_CS){
   showTab('bdc');
   document.getElementById('csPanel').style.display = '';
   document.querySelectorAll('.cs-opt').forEach(b=>b.addEventListener('click',()=>{ CS_MODE = b.dataset.csmode; applyCsMode(); multiRefresh(); }));
-  document.querySelectorAll('.cs-ty').forEach(b=>b.addEventListener('click',()=>{ CS_TYPE = b.dataset.csty; applyCsMode(); }));
+  document.querySelectorAll('.cs-ty').forEach(b=>b.addEventListener('click',()=>{ CS_TYPE = b.dataset.csty; applyCsMode(); try{ if(window.applyDispo&&window.__DISPO) window.applyDispo(window.__DISPO); }catch(e){} }));
   applyCsMode();
 
   // 🎁 GRATUITS : sur chaque produit, une quantité offerte en plus de la quantité payante.
@@ -2802,18 +2802,22 @@ document.querySelectorAll('.carousel-pair img,.actu-slide img').forEach(function
   css.textContent='.dispo-bdg{display:inline-block;margin:4px 0 2px;padding:3px 9px;border-radius:6px;font-size:.72rem;font-weight:800;line-height:1.3}.dispo-bdg.rupture{background:#fde8e6;color:#b3261e;border:1px solid #f1b3ad}.dispo-bdg.limite{background:#fff4e0;color:#8a5e00;border:1px solid #e8a32c}.prod.is-rupture{opacity:.62}.prod.is-rupture .prod-thumb,.prod.is-rupture .prod-name{filter:grayscale(.7)}.prod.is-rupture .qty{pointer-events:none;opacity:.4}';
   document.head.appendChild(css);
   function applyDispo(items){
+    window.__DISPO=items;
+    // Préco Andros (mode commercial) : les références en rupture restent saisissables.
+    const PRECO_OK=!!(typeof CONF==='function'&&CONF()&&typeof CS_TYPE!=='undefined'&&CS_TYPE==='preco');
     document.querySelectorAll('.prod[data-ref]').forEach(card=>{
       const ref=card.dataset.ref, it=items[ref]||null;
       const dl=card.querySelector('.dluo');
       if(dl){ if(!dl.dataset.orig) dl.dataset.orig=dl.textContent; dl.textContent=(it&&it.dluo)?('DLUO '+it.dluo):dl.dataset.orig; }
       card.querySelectorAll('.dispo-bdg').forEach(e=>e.remove());
       const rupt=!!(it&&it.statut==='rupture'), lim=!!(it&&it.statut==='limite');
-      card.classList.toggle('is-rupture',rupt);
-      card.querySelectorAll('input,button').forEach(e=>{ if(rupt){ e.dataset.dispoOff='1'; e.disabled=true; } else if(e.dataset.dispoOff){ e.disabled=false; delete e.dataset.dispoOff; } });
-      if(rupt){ card.querySelectorAll('input[type=number]').forEach(i=>{ if(i.value&&Number(i.value)!==0){ i.value=0; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); } }); }
+      const bloq=rupt&&!PRECO_OK;
+      card.classList.toggle('is-rupture',bloq);
+      card.querySelectorAll('input,button').forEach(e=>{ if(bloq){ e.dataset.dispoOff='1'; e.disabled=true; } else if(e.dataset.dispoOff){ e.disabled=false; delete e.dataset.dispoOff; } });
+      if(bloq){ card.querySelectorAll('input[type=number]').forEach(i=>{ if(i.value&&Number(i.value)!==0){ i.value=0; i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); } }); }
       if(rupt||lim){
         const b=document.createElement('div'); b.className='dispo-bdg '+(rupt?'rupture':'limite');
-        const parts=[rupt?'Rupture':'Stock limité']; if(it.retour) parts.push((rupt?'retour prévu ':'')+it.retour); if(it.note) parts.push(it.note);
+        const parts=[rupt?(PRECO_OK?'Rupture · saisie possible en préco':'Rupture'):'Stock limité']; if(it.retour) parts.push((rupt?'retour prévu ':'')+it.retour); if(it.note) parts.push(it.note);
         b.textContent=parts.join(' · ');
         const host=card.querySelector('.prod-name')||card.querySelector('.prod-info'); if(host) host.insertAdjacentElement('afterend',b);
       }
